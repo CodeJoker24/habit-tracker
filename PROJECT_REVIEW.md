@@ -13,9 +13,9 @@ Habit Tracker is a complete, deployed productivity platform with a clean separat
 
 The strongest parts are the security model and the write path. Authorization is enforced in Postgres with row-level security, admin access is database-driven and re-checked server-side, and offline writes use idempotency receipts plus optimistic version checks. These are decisions that usually appear only after a system has been burned by client-trusted state.
 
-The follow-up pass added automated tests and CI, per-user rate limits, readiness checks, bounded analytics queries, cursor pagination, a scheduled retention job, offline terminal-state handling and an admin audit trail. The only unresolved item is operational: a database password was shared in chat and the owner chose not to rotate it.
+The follow-up pass added automated tests and CI, per-user rate limits, readiness checks, bounded analytics queries, cursor pagination, a scheduled retention job, offline terminal-state handling and an admin audit trail. The database password that had been shared in chat was subsequently rotated, which closed the last operational item.
 
-**Verdict: production-ready for personal and small-team use. The follow-up hardening pass closed every code-level finding; only the owner-controlled password rotation remains.**
+**Verdict: production-ready for personal and small-team use. The follow-up hardening pass closed every code-level and operational finding.**
 
 ## Hardening follow-up
 
@@ -23,7 +23,7 @@ A follow-up engineering pass addressed the findings and roadmap below. The origi
 
 | ID | Status | Resolution |
 | --- | --- | --- |
-| SEC-1 | Open (owner action) | The database password was not rotated because the owner declined. Rotate it in Supabase, then update Render. |
+| SEC-1 | Resolved | The database password was rotated in Supabase and applied to `DATABASE_URL`, `DIRECT_DATABASE_URL`, Render and the local environment. Pooled and direct connections were re-verified, so the exposed value is no longer valid. |
 | SEC-2 | Resolved | Redis-backed per-user limits now cover writes, analytics, recompute, feedback, badge search, admin routes and auth endpoints. |
 | SEC-3 | Resolved | The unused service-role client and its production requirement were removed from code, environment examples, Render and docs. |
 | SEC-4 | Resolved | Production CORS only accepts configured non-loopback origins; localhost is added only in development. |
@@ -47,12 +47,12 @@ Observability also gained request IDs, slow-request logging and structured error
 | --- | --- | --- |
 | Feature completeness | 9/10 | Every planned phase shipped and verified |
 | Architecture | 8.5/10 | Clear boundaries, shared Redis, RLS-first design |
-| Security | 9/10 | Strong authorization, per-user quotas and an audit trail; database password rotation remains owner-pending |
+| Security | 9.5/10 | Strong authorization, per-user quotas, an audit trail and a rotated database credential |
 | Reliability | 9/10 | Readiness checks, graceful shutdown, tests and CI; browser-level e2e tests remain future work |
 | Performance | 8.5/10 | Code splitting, bounded analytics and cursor pagination across long histories |
 | Code quality | 9/10 | Consistent structure, validation and zero lint warnings |
 | Documentation | 9.5/10 | Setup, API, deployment and review-resolution guides for both repositories |
-| **Overall** | **9.1/10** | Shipped, hardened and maintainable, with one owner-controlled secret action |
+| **Overall** | **9.2/10** | Shipped, hardened and maintainable, with no outstanding findings |
 
 ## 2. Delivered scope
 
@@ -125,7 +125,7 @@ Render (3 × Express instances)
 
 | ID | Severity | Finding | Recommendation |
 | --- | --- | --- | --- |
-| SEC-1 | High | The Supabase database password was shared in chat and, by owner decision, not rotated. | Rotate it in Supabase, then update `DATABASE_URL`, `DIRECT_DATABASE_URL` and the Render environment. Treat the transcript as compromised. |
+| SEC-1 | High | The Supabase database password was shared in chat. | Rotate it in Supabase, then update `DATABASE_URL`, `DIRECT_DATABASE_URL` and the Render environment. Treat the transcript as compromised. Status: resolved. |
 | SEC-2 | Medium | Authenticated requests skip the global rate limiter, and there are no per-user quotas on expensive or user-generated endpoints. | Add per-user limits for feedback, badge search, analytics and writes, keyed by user ID. |
 | SEC-3 | Medium | The service-role client is created and its key is required in production, but no current route uses it. | Remove the unused client and the production requirement, or use it deliberately for a documented admin task. |
 | SEC-4 | Low | The production CORS allowlist still includes `http://localhost:5173`. | Keep `localhost` in a development value and use the deployed origin only in production. |
@@ -201,6 +201,7 @@ Render (3 × Express instances)
 | Frontend | `200`, new Feedback and Analytics chunks deployed |
 | Migration `0008` | `feedback` table and notification cleanup index present |
 | Migration `0009` | Avatar write policies absent, audit and retention functions present |
+| Credential rotation | New password verified through the transaction pooler and the direct session connection; Render reports database connected |
 | Backend checks | `npm run check` passes syntax checks and 11 unit tests |
 | Frontend checks | `npm run lint` passes with zero warnings; `npm run build` succeeds |
 | Admin account | Active admin present in `profiles` |
@@ -226,7 +227,6 @@ A disposable account was created through the Supabase Admin API, exercised again
 
 ## 9. Known limitations
 
-- The Supabase database password shared in chat remains unchanged by owner decision.
 - Backend unit tests and CI are implemented, but there is no browser-level end-to-end or accessibility suite.
 - API response shapes are convention-only until TypeScript or shared runtime schemas are introduced.
 - Avatar upload is retired; the bucket and existing images remain readable.
@@ -235,9 +235,9 @@ A disposable account was created through the Supabase Admin API, exercised again
 
 ## 10. Prioritized roadmap
 
-### Now (before public signups) — complete except owner action
+### Now (before public signups) — complete
 
-1. ~~Rotate the Supabase database password and update Render.~~ Owner declined; this remains an operational action.
+1. ~~Rotate the Supabase database password and update Render.~~
 2. ~~Add per-user rate limits to feedback, analytics, search and write routes.~~
 3. ~~Return `503` from readiness checks when Postgres is unavailable.~~
 4. ~~Add a minimal CI pipeline: install, lint, build and tests.~~
@@ -267,7 +267,7 @@ A disposable account was created through the Supabase Admin API, exercised again
 | Product completeness | 9.0 | Broad, coherent feature set with recaps and feedback |
 | User experience | 8.5 | Responsive, branded, installable, offline-aware |
 | Architecture | 9.0 | Clear boundaries, shared infrastructure and bounded data access |
-| Security | 9.0 | Strong authorization, per-user quotas, audit trail; password rotation pending |
+| Security | 9.5 | Strong authorization, per-user quotas, audit trail and a rotated database credential |
 | Reliability | 9.0 | Readiness checks, graceful shutdown, tests and CI |
 | Performance | 8.5 | Good bundle discipline, bounded analytics and cursor pagination |
 | Maintainability | 9.0 | Consistent patterns, zero lint warnings and automated checks |
@@ -277,4 +277,4 @@ A disposable account was created through the Supabase Admin API, exercised again
 
 ## 12. Conclusion
 
-This is a well-executed full-stack build with an unusually sound security posture for a personal project. The authorization model, idempotent writes, audit trail and realtime infrastructure are the parts most worth preserving. The remaining work is optional scale-and-polish material plus the owner-controlled password rotation.
+This is a well-executed full-stack build with an unusually sound security posture for a personal project. The authorization model, idempotent writes, audit trail and realtime infrastructure are the parts most worth preserving. The remaining work is optional scale-and-polish material.
