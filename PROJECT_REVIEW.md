@@ -72,7 +72,7 @@ Observability also gained request IDs, slow-request logging and structured error
 | PWA and offline sync | Shipped | Service worker, IndexedDB queue, conflict resolution |
 | Realtime | Shipped | Redis-backed Socket.IO user rooms |
 | Multi-instance deployment | Shipped | Three Render instances, Render Key Value, no separate load balancer |
-| Live verification | Shipped | 30/30 authenticated checks passed against production |
+| Live verification | Shipped | 30/30 original authenticated checks plus admin-control checks passed against production |
 
 ## 3. Architecture review
 
