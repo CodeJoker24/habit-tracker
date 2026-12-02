@@ -477,24 +477,33 @@ export default function ProfilePage() {
             </button>
           </form>
         </div>
-        <div className="rounded-2xl border border-scarlet-600/30 bg-scarlet-600/5 p-5">
-          <h2 className="text-lg font-semibold text-white">Danger zone</h2>
-          <p className="mt-2 text-sm text-slate-300">
-            Request account deletion. An administrator must complete it after review.
-          </p>
-          {data.profile.account_deletion_requested_at ? (
-            <p className="mt-3 text-xs text-scarlet-200">
-              Request sent {new Date(data.profile.account_deletion_requested_at).toLocaleString()}.
+        {data.profile.role === 'admin' ? (
+          <div className="rounded-2xl border border-egyptian-400/30 bg-egyptian-600/10 p-5">
+            <h2 className="text-lg font-semibold text-white">Administrator account</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Administrator accounts are protected from deletion and cannot submit a deletion request.
             </p>
-          ) : null}
-          <button
-            type="button"
-            onClick={handleDeletion}
-            className="mt-4 rounded-lg bg-scarlet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-scarlet-500"
-          >
-            Request account deletion
-          </button>
-        </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-scarlet-600/30 bg-scarlet-600/5 p-5">
+            <h2 className="text-lg font-semibold text-white">Danger zone</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Request account deletion. An administrator must complete it after review.
+            </p>
+            {data.profile.account_deletion_requested_at ? (
+              <p className="mt-3 text-xs text-scarlet-200">
+                Request sent {new Date(data.profile.account_deletion_requested_at).toLocaleString()}.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleDeletion}
+              className="mt-4 rounded-lg bg-scarlet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-scarlet-500"
+            >
+              Request account deletion
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

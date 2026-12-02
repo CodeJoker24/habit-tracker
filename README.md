@@ -51,9 +51,9 @@ A dark, responsive productivity app for planning tasks, building habits and runn
 
 - Supabase Auth with register, login, forgot password and reset password flows.
 - Cached session/profile so protected routes do not flash on every visit.
-- Profile page with visibility, bio, location, date of birth, favourite badges and account deletion requests.
+- Profile page with visibility, bio, location, date of birth, favourite badges and account deletion requests for non-administrator accounts.
 - Feedback page for suggestions and bug reports with submission history.
-- Single admin area with overview, member deletion requests, feedback review, badge catalogue management, an audit trail and retention controls.
+- Single admin area with overview, administrator promotion, protected administrator accounts, member deletion requests, feedback review, badge catalogue management, an audit trail and retention controls.
 - Avatar display for existing profiles; photo uploads are retired.
 
 ### Experience

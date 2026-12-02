@@ -13,7 +13,7 @@ Habit Tracker is a complete, deployed productivity platform with a clean separat
 
 The strongest parts are the security model and the write path. Authorization is enforced in Postgres with row-level security, admin access is database-driven and re-checked server-side, and offline writes use idempotency receipts plus optimistic version checks. These are decisions that usually appear only after a system has been burned by client-trusted state.
 
-The follow-up pass added automated tests and CI, per-user rate limits, readiness checks, bounded analytics queries, cursor pagination, a scheduled retention job, offline terminal-state handling and an admin audit trail. The database password that had been shared in chat was subsequently rotated, which closed the last operational item.
+The follow-up pass added automated tests and CI, per-user rate limits, readiness checks, bounded analytics queries, cursor pagination, a scheduled retention job, offline terminal-state handling and an admin audit trail. The database password that had been shared in chat was subsequently rotated, and a final admin-controls pass added audited administrator promotion plus protection against deleting administrator accounts. Together these closed the operational and access-control work.
 
 **Verdict: production-ready for personal and small-team use. The follow-up hardening pass closed every code-level and operational finding.**
 
@@ -59,16 +59,16 @@ Observability also gained request IDs, slow-request logging and structured error
 | Capability | Status | Notes |
 | --- | --- | --- |
 | Authentication and sessions | Shipped | Supabase Auth, server-side token verification, cached session |
-| Roles and suspension | Shipped | Database `admin` role, `is_active` enforcement in middleware |
+| Roles and suspension | Shipped | Database `admin` role, audited promotion, protected administrators, `is_active` enforcement |
 | Tasks | Shipped | CRUD, filters, priorities, due dates, completion |
 | Habits | Shipped | CRUD, daily/weekly targets, completions, streaks |
 | Focus timer | Shipped | Custom lengths, four alarms, continuous ringing, persistence |
 | Dashboard | Shipped | Activity summary and charts |
 | Analytics and recaps | Shipped | Weekly, monthly and yearly recaps |
 | Gamification | Shipped | XP, levels, badges, notifications, leaderboard |
-| Profiles | Shipped | Visibility, bio, preferences, favourites, deletion request |
+| Profiles | Shipped | Visibility, bio, preferences, favourites, member deletion request |
 | Feedback | Shipped | User submissions, history, admin review queue |
-| Administration | Shipped | Summary, deletion requests, feedback, badge catalogue |
+| Administration | Shipped | Summary, administrator promotion, protected accounts, deletion requests, feedback, badge catalogue |
 | PWA and offline sync | Shipped | Service worker, IndexedDB queue, conflict resolution |
 | Realtime | Shipped | Redis-backed Socket.IO user rooms |
 | Multi-instance deployment | Shipped | Three Render instances, Render Key Value, no separate load balancer |
@@ -90,7 +90,7 @@ Render (3 × Express instances)
 
 - **RLS as the real boundary.** Every data call uses a Supabase client carrying the caller's access token. Backend code cannot accidentally read another user's rows, and the browser never receives database credentials.
 - **Server-authoritative progression.** XP, badges, streaks and leaderboard ranks are derived from stored events. The client cannot mint rewards.
-- **Defence in depth for admin actions.** Express middleware checks the role, and `SECURITY DEFINER` RPCs re-check `public.is_admin()`. The frontend guard is only a UX convenience.
+- **Defence in depth for admin actions.** Express middleware checks the role, and `SECURITY DEFINER` RPCs re-check `public.is_admin()`. Promotion is audited, administrator accounts cannot request deletion, and neither self-deletion nor deletion of another administrator is allowed. The frontend guard is only a UX convenience.
 - **Replay-safe writes.** `X-Operation-Id` receipts make retries idempotent, and `X-Base-Version` prevents silent overwrites. This is the correct design for the offline queue.
 - **Shared realtime state.** Redis backs both Socket.IO and rate limits, so the three instances behave as one service without sticky sessions.
 - **Clean repository split.** Frontend and backend deploy independently, with separate environment variables and no shared secret in the browser.
@@ -110,6 +110,7 @@ Render (3 × Express instances)
 | Token verification | Supabase `getUser()` on every protected request |
 | Ownership | Postgres RLS via user-scoped clients |
 | Admin authorization | Middleware plus RPC-level `is_admin()` checks |
+| Admin lifecycle | Audited promotion, no self-deletion, administrator accounts excluded from deletion and deletion requests |
 | Suspended accounts | `requireActive` blocks productivity routes |
 | Input validation | Zod schemas, unknown fields stripped |
 | Headers | Helmet with Express fingerprinting disabled |
@@ -201,14 +202,15 @@ Render (3 × Express instances)
 | Frontend | `200`, new Feedback and Analytics chunks deployed |
 | Migration `0008` | `feedback` table and notification cleanup index present |
 | Migration `0009` | Avatar write policies absent, audit and retention functions present |
+| Migration `0010` | Promotion and account-search RPCs present; administrator deletion guard enforced |
 | Credential rotation | New password verified through the transaction pooler and the direct session connection; Render reports database connected |
-| Backend checks | `npm run check` passes syntax checks and 11 unit tests |
+| Backend checks | `npm run check` passes syntax checks and 14 unit tests |
 | Frontend checks | `npm run lint` passes with zero warnings; `npm run build` succeeds |
 | Admin account | Active admin present in `profiles` |
 
 ### Authenticated end-to-end run
 
-A disposable account was created through the Supabase Admin API, exercised against the live API, then deleted. Cascade cleanup was verified.
+A disposable administrator, a member to promote and a member to delete were created through the Supabase Admin API, exercised against the live API, then deleted. Cascade cleanup was verified.
 
 | Area | Checks | Result |
 | --- | --- | --- |
@@ -221,9 +223,10 @@ A disposable account was created through the Supabase Admin API, exercised again
 | Feedback | Submit, list, reject invalid, delete own | Pass |
 | Authorization | Non-admin blocked from admin feedback | Pass |
 | Administration | List feedback with author, resolve, summary | Pass |
+| Admin controls | Promote member, verify role refresh, reject admin deletion request, block self-deletion and administrator deletion, audit promotion | Pass |
 | Cleanup | Test user and profile cascade deleted | Pass |
 
-**Total: 30/30 checks passed.**
+**Total: 30/30 original checks passed, plus the admin-control checks above.**
 
 ## 9. Known limitations
 
@@ -277,4 +280,4 @@ A disposable account was created through the Supabase Admin API, exercised again
 
 ## 12. Conclusion
 
-This is a well-executed full-stack build with an unusually sound security posture for a personal project. The authorization model, idempotent writes, audit trail and realtime infrastructure are the parts most worth preserving. The remaining work is optional scale-and-polish material.
+This is a well-executed full-stack build with an unusually sound security posture for a personal project. The authorization model, idempotent writes, audit trail and realtime infrastructure are the parts most worth preserving. Administrator promotion and deletion protections complete the access model. The remaining work is optional scale-and-polish material.

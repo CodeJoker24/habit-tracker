@@ -11,6 +11,7 @@ const actionLabel = {
   'feedback.update': 'Feedback updated',
   'maintenance.prune': 'Retention cleanup',
   'user.delete': 'Account deleted',
+  'user.promote': 'Administrator promoted',
 };
 
 const formatMetadata = (metadata) => {
