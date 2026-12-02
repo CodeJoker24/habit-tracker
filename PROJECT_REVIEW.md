@@ -273,7 +273,7 @@ A disposable account was created through the Supabase Admin API, exercised again
 | Maintainability | 9.0 | Consistent patterns, zero lint warnings and automated checks |
 | Documentation | 9.5 | Repository, API, deployment and resolution guides for both apps |
 
-**Overall: 9.1/10.** The project is genuinely shipped, not a prototype. The hardening pass closed the code-level gaps that separated a solid personal product from a dependable public one.
+**Overall: 9.2/10.** The project is genuinely shipped, not a prototype. The hardening pass closed the code-level and operational gaps that separated a solid personal product from a dependable public one.
 
 ## 12. Conclusion
 
