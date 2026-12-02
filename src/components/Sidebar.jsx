@@ -9,6 +9,7 @@ const navigation = [
   { to: '/timer', label: 'Focus timer', icon: 'timer' },
   { to: '/analytics', label: 'Analytics', icon: 'chart' },
   { to: '/rewards', label: 'Rewards', icon: 'trophy' },
+  { to: '/feedback', label: 'Feedback', icon: 'message' },
   { to: '/profile', label: 'Profile', icon: 'user' },
 ];
 

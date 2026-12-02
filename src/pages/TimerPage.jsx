@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
+import Icon from '../components/Icon.jsx';
 import PageHeading from '../components/PageHeading.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useTimer } from '../hooks/useTimer.js';
 import { playTestAlarm, soundOptions } from '../services/alarm.js';
-import { getRecords, putRecords } from '../services/offlineStore.js';
-import { getSessions } from '../services/timer.js';
+import { deleteRecord, getRecords, putRecords } from '../services/offlineStore.js';
+import { clearSessions, deleteSession, getSessions } from '../services/timer.js';
 
 const presets = [15, 25, 50];
 
@@ -20,6 +21,7 @@ export default function TimerPage() {
   const timer = useTimer();
   const [sessions, setSessions] = useState([]);
   const [customMinutes, setCustomMinutes] = useState(String(timer.duration));
+  const [busyId, setBusyId] = useState(null);
   const wasSaved = useRef(timer.saved);
 
   const loadSessions = useCallback(async () => {
@@ -49,6 +51,50 @@ export default function TimerPage() {
 
   const progress = timer.duration ? Math.round(((timer.duration * 60 - timer.remaining) / (timer.duration * 60)) * 100) : 0;
   const totalMinutes = sessions.reduce((total, session) => total + session.duration_minutes, 0);
+
+  const removeSession = async (session) => {
+    const result = await Swal.fire({
+      icon: 'warning',
+      title: 'Delete this session?',
+      text: 'The focus minutes will be removed from your history and totals.',
+      showCancelButton: true,
+      confirmButtonText: 'Delete',
+    });
+    if (!result.isConfirmed) return;
+    setBusyId(session.id);
+    try {
+      await deleteSession(session.id);
+      if (user?.id) await deleteRecord(user.id, 'sessions', session.id).catch(() => null);
+      setSessions((current) => current.filter((item) => item.id !== session.id));
+    } catch (error) {
+      Swal.fire({ icon: 'error', title: 'Could not delete session', text: error.message });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const clearAll = async () => {
+    const result = await Swal.fire({
+      icon: 'warning',
+      title: 'Clear all focus sessions?',
+      text: 'Every saved session will be permanently removed.',
+      showCancelButton: true,
+      confirmButtonText: 'Clear all',
+    });
+    if (!result.isConfirmed) return;
+    setBusyId('all');
+    try {
+      await clearSessions();
+      if (user?.id) {
+        await Promise.all(sessions.map((session) => deleteRecord(user.id, 'sessions', session.id))).catch(() => null);
+      }
+      setSessions([]);
+    } catch (error) {
+      Swal.fire({ icon: 'error', title: 'Could not clear sessions', text: error.message });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -200,16 +246,42 @@ export default function TimerPage() {
         </section>
 
         <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-300">Recent sessions</p>
-          <p className="mt-2 text-2xl font-semibold text-white">{totalMinutes} minutes focused</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-slate-300">Recent sessions</p>
+              <p className="mt-2 text-2xl font-semibold text-white">{totalMinutes} minutes focused</p>
+            </div>
+            {sessions.length ? (
+              <button
+                type="button"
+                onClick={clearAll}
+                disabled={busyId === 'all'}
+                className="text-xs text-scarlet-200 hover:text-white disabled:opacity-60"
+              >
+                {busyId === 'all' ? 'Clearing…' : 'Clear all'}
+              </button>
+            ) : null}
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Sessions older than a year are removed automatically.</p>
           <div className="mt-5 space-y-3">
             {sessions.length === 0 ? (
               <p className="text-sm text-slate-400">No sessions yet. Start the timer above.</p>
             ) : (
               sessions.slice(0, 8).map((session) => (
-                <div key={session.id} className="flex items-center justify-between border-b border-white/5 pb-2 text-sm">
+                <div key={session.id} className="flex items-center justify-between gap-3 border-b border-white/5 pb-2 text-sm">
                   <span className="text-slate-400">{new Date(session.ended_at).toLocaleDateString()}</span>
-                  <span className="text-white">{session.duration_minutes} min</span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-white">{session.duration_minutes} min</span>
+                    <button
+                      type="button"
+                      onClick={() => removeSession(session)}
+                      disabled={busyId === session.id}
+                      aria-label="Delete focus session"
+                      className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-scarlet-200 disabled:opacity-60"
+                    >
+                      <Icon name="trash" size={14} />
+                    </button>
+                  </span>
                 </div>
               ))
             )}

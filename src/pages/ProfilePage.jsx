@@ -10,7 +10,6 @@ import {
   getPublicProfile,
   requestAccountDeletion,
   updateProfile,
-  uploadAvatar,
 } from '../services/profile.js';
 
 const rarityLabel = {
@@ -37,7 +36,6 @@ export default function ProfilePage() {
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [avatarBusy, setAvatarBusy] = useState(false);
   const [filter, setFilter] = useState('all');
   const [lookup, setLookup] = useState('');
   const [publicProfile, setPublicProfile] = useState(null);
@@ -94,23 +92,6 @@ export default function ProfilePage() {
       Swal.fire({ icon: 'error', title: 'Could not save profile', text: error.message });
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleAvatar = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setAvatarBusy(true);
-    try {
-      await uploadAvatar(file);
-      await refreshProfile();
-      await load();
-      Swal.fire({ icon: 'success', title: 'Profile photo updated', timer: 1500, showConfirmButton: false });
-    } catch (error) {
-      Swal.fire({ icon: 'error', title: 'Could not update photo', text: error.message });
-    } finally {
-      setAvatarBusy(false);
-      event.target.value = '';
     }
   };
 
@@ -240,10 +221,10 @@ export default function ProfilePage() {
                 <Icon name="user" size={22} />
               )}
             </span>
-            <label className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-white/10">
-              {avatarBusy ? 'Uploading…' : 'Change photo'}
-              <input type="file" accept="image/*" className="hidden" onChange={handleAvatar} disabled={avatarBusy} />
-            </label>
+            <div>
+              <p className="text-sm font-medium text-white">{form.full_name || form.username || 'Your name'}</p>
+              <p className="text-xs text-slate-400">@{form.username || 'username'}</p>
+            </div>
           </div>
           <div>
             <label htmlFor="full_name" className="text-xs uppercase tracking-wider text-slate-400">Full name</label>

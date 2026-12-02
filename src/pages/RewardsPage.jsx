@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Swal from 'sweetalert2';
 import {
+  clearNotifications,
+  deleteNotification,
   getGamification,
   markAllNotificationsRead,
   markNotificationRead,
@@ -63,6 +66,24 @@ export default function RewardsPage() {
 
   const readAll = async () => {
     await markAllNotificationsRead().catch(() => null);
+    load();
+  };
+
+  const removeOne = async (id) => {
+    await deleteNotification(id).catch(() => null);
+    load();
+  };
+
+  const clearAll = async () => {
+    const result = await Swal.fire({
+      icon: 'warning',
+      title: 'Clear all notifications?',
+      text: 'Read and unread notifications will be permanently removed.',
+      showCancelButton: true,
+      confirmButtonText: 'Clear all',
+    });
+    if (!result.isConfirmed) return;
+    await clearNotifications().catch(() => null);
     load();
   };
 
@@ -304,43 +325,62 @@ export default function RewardsPage() {
         </section>
 
         <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs uppercase tracking-wider text-slate-400">Inbox</p>
               <h2 className="mt-1 text-lg font-semibold text-white">Notifications</h2>
             </div>
-            {unread.length ? (
-              <button type="button" onClick={readAll} className="text-xs text-slate-300 hover:text-white">
-                Mark all read
-              </button>
-            ) : null}
+            <div className="flex items-center gap-3">
+              {unread.length ? (
+                <button type="button" onClick={readAll} className="text-xs text-slate-300 hover:text-white">
+                  Mark all read
+                </button>
+              ) : null}
+              {data.notifications.length ? (
+                <button type="button" onClick={clearAll} className="text-xs text-scarlet-200 hover:text-white">
+                  Clear all
+                </button>
+              ) : null}
+            </div>
           </div>
           {data.notifications.length ? (
             <div className="mt-5 max-h-[520px] space-y-2 overflow-auto pr-1">
               {data.notifications.map((notification) => (
-                <button
+                <div
                   key={notification.id}
-                  type="button"
-                  onClick={() => !notification.read && readOne(notification.id)}
-                  className={`flex w-full gap-3 rounded-xl border p-3 text-left ${
+                  className={`flex items-start gap-2 rounded-xl border p-3 ${
                     notification.read
                       ? 'border-white/5 bg-white/[0.02]'
                       : 'border-egyptian-400/30 bg-egyptian-600/10'
                   }`}
                 >
-                  <Icon
-                    name={notification.type === 'badge' ? 'trophy' : 'spark'}
-                    size={18}
-                    className="mt-0.5 shrink-0 text-egyptian-400"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-white">{notification.title}</span>
-                    <span className="mt-1 block text-xs text-slate-300">{notification.body}</span>
-                    <span className="mt-1 block text-[11px] text-slate-500">
-                      {new Date(notification.created_at).toLocaleString()}
+                  <button
+                    type="button"
+                    onClick={() => !notification.read && readOne(notification.id)}
+                    className="flex min-w-0 flex-1 gap-3 text-left"
+                  >
+                    <Icon
+                      name={notification.type === 'badge' ? 'trophy' : 'spark'}
+                      size={18}
+                      className="mt-0.5 shrink-0 text-egyptian-400"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-white">{notification.title}</span>
+                      <span className="mt-1 block text-xs text-slate-300">{notification.body}</span>
+                      <span className="mt-1 block text-[11px] text-slate-500">
+                        {new Date(notification.created_at).toLocaleString()}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeOne(notification.id)}
+                    aria-label="Delete notification"
+                    className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-scarlet-200"
+                  >
+                    <Icon name="trash" size={15} />
+                  </button>
+                </div>
               ))}
             </div>
           ) : (

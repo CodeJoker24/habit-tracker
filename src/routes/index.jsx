@@ -16,6 +16,7 @@ const HabitsPage = lazy(() => import('../pages/HabitsPage.jsx'));
 const TimerPage = lazy(() => import('../pages/TimerPage.jsx'));
 const AnalyticsPage = lazy(() => import('../pages/AnalyticsPage.jsx'));
 const RewardsPage = lazy(() => import('../pages/RewardsPage.jsx'));
+const FeedbackPage = lazy(() => import('../pages/FeedbackPage.jsx'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage.jsx'));
 const AdminPage = lazy(() => import('../pages/admin/AdminPage.jsx'));
 
@@ -34,6 +35,7 @@ export const router = createBrowserRouter([
           { path: 'timer', element: page(<TimerPage />) },
           { path: 'analytics', element: page(<AnalyticsPage />) },
           { path: 'rewards', element: page(<RewardsPage />) },
+          { path: 'feedback', element: page(<FeedbackPage />) },
           { path: 'profile', element: page(<ProfilePage />) },
           {
             element: <ProtectedRoute adminOnly />,

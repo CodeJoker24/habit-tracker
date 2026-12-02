@@ -23,6 +23,12 @@ const ranges = [
   { key: 'monthly', label: '6 months' },
 ];
 
+const recapOptions = [
+  { key: 'weekly', label: 'Week', period: 'Last 7 days' },
+  { key: 'monthly', label: 'Month', period: 'Last 30 days' },
+  { key: 'yearly', label: 'Year', period: 'Last 365 days' },
+];
+
 const chartTooltip = {
   contentStyle: { background: '#142331', border: '1px solid #5f7c93', borderRadius: 12, color: '#d2dee8' },
   labelStyle: { color: '#d2dee8' },
@@ -32,6 +38,7 @@ export default function AnalyticsPage() {
   const [data, setData] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [range, setRange] = useState('daily');
+  const [recap, setRecap] = useState('weekly');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -81,6 +88,17 @@ export default function AnalyticsPage() {
       ]
     : [];
 
+  const activeRecap = data?.recaps?.[recap];
+  const activeRecapPeriod = recapOptions.find((item) => item.key === recap)?.period;
+  const recapCards = activeRecap
+    ? [
+        { label: 'Tasks completed', value: activeRecap.tasks },
+        { label: 'Habit check-ins', value: activeRecap.habits },
+        { label: 'Focus time', value: `${activeRecap.focusMinutes} min` },
+        { label: 'Badges earned', value: activeRecap.badges },
+      ]
+    : [];
+
   return (
     <div className="space-y-8">
       <PageHeading
@@ -110,6 +128,39 @@ export default function AnalyticsPage() {
               </div>
             ))}
           </div>
+
+          <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-400">Recap</p>
+                <h2 className="mt-1 text-lg font-semibold text-white">{activeRecapPeriod}</h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {recapOptions.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setRecap(item.key)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                      recap === item.key
+                        ? 'bg-egyptian-600 text-white'
+                        : 'border border-white/15 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {recapCards.map((card) => (
+                <div key={card.label} className="rounded-xl border border-white/10 bg-slate-900/60 p-4">
+                  <p className="text-[11px] uppercase tracking-wider text-slate-400">{card.label}</p>
+                  <p className="mt-1 text-xl font-semibold text-white">{card.value}</p>
+                </div>
+              ))}
+            </div>
+          </section>
 
           <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
             <div className="flex flex-wrap gap-2">
