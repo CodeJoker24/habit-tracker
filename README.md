@@ -13,6 +13,7 @@ A dark, responsive productivity app for planning tasks, building habits and runn
 - **Backend API:** https://habit-tracker-backend-jqo5.onrender.com/api/health
 - **Backend repository:** https://github.com/CodeJoker24/habit-tracker-backend
 - **Project review:** [`PROJECT_REVIEW.md`](PROJECT_REVIEW.md)
+- **Status:** Deployed and production-ready; every finding in the project review is resolved.
 
 ## Contents
 
