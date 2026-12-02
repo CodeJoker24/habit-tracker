@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import PageHeading from '../../components/PageHeading.jsx';
+import AdminAuditPage from './AdminAuditPage.jsx';
 import AdminBadgesPage from './AdminBadgesPage.jsx';
 import AdminFeedbackPage from './AdminFeedbackPage.jsx';
 import AdminDashboardPage from './AdminDashboardPage.jsx';
@@ -9,6 +10,7 @@ const tabs = [
   { id: 'overview', label: 'Overview', icon: 'shield' },
   { id: 'feedback', label: 'Feedback', icon: 'message' },
   { id: 'badges', label: 'Badge catalogue', icon: 'trophy' },
+  { id: 'audit', label: 'Audit trail', icon: 'eye' },
 ];
 
 export default function AdminPage() {
@@ -45,6 +47,7 @@ export default function AdminPage() {
       {tab === 'overview' ? <AdminDashboardPage embedded /> : null}
       {tab === 'feedback' ? <AdminFeedbackPage embedded /> : null}
       {tab === 'badges' ? <AdminBadgesPage embedded /> : null}
+      {tab === 'audit' ? <AdminAuditPage embedded /> : null}
     </div>
   );
 }

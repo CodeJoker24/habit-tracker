@@ -90,11 +90,15 @@ export const enqueue = async (operation) => {
   return queued;
 };
 
+export const isPermanentFailure = (status) =>
+  Number.isInteger(status) && status >= 400 && status < 500 && ![408, 425, 429].includes(status);
+
 export const getQueueStatus = async (userId) => {
   const operations = await getOperations(userId);
   return {
     pending: operations.filter((item) => item.status === 'pending').length,
     conflicts: operations.filter((item) => item.status === 'conflict').length,
+    failed: operations.filter((item) => item.status === 'failed').length,
     operations,
   };
 };
@@ -114,6 +118,7 @@ export const flush = async (userId) => {
     interrupted.forEach((operation) => { operation.status = 'pending'; });
     let processed = 0;
     let failed = 0;
+    let blocked = 0;
     let conflicts = 0;
     const now = Date.now();
 
@@ -150,6 +155,15 @@ export const flush = async (userId) => {
           });
           conflicts += 1;
           emit('conflict', { operationId: operation.operationId, message: error.message });
+        } else if (isPermanentFailure(error.status)) {
+          await putOperation({
+            ...operation,
+            status: 'failed',
+            lastError: error.message,
+            failedAt: new Date().toISOString(),
+          });
+          blocked += 1;
+          emit('failed', { operationId: operation.operationId, message: error.message });
         } else {
           const retries = (operation.retries || 0) + 1;
           await putOperation({
@@ -165,8 +179,8 @@ export const flush = async (userId) => {
     }
 
     await setMeta('lastSync', new Date().toISOString());
-    emit('settled', { processed, failed, conflicts });
-    return { processed, failed, conflicts };
+    emit('settled', { processed, failed, blocked, conflicts });
+    return { processed, failed, blocked, conflicts };
   })();
 
   try {

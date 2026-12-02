@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../services/api.js';
 import {
   clearAuthCache,
@@ -27,6 +27,11 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(cachedProfile);
   const [loading, setLoading] = useState(!cachedSession);
   const [profileLoading, setProfileLoading] = useState(false);
+  const profileRef = useRef(profile);
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -75,7 +80,8 @@ export function AuthProvider({ children }) {
     }
 
     let active = true;
-    const needsProfile = !profile || profile.id !== userId;
+    const current = profileRef.current;
+    const needsProfile = !current || current.id !== userId;
 
     if (needsProfile) setProfileLoading(true);
 

@@ -13,20 +13,46 @@ Habit Tracker is a complete, deployed productivity platform with a clean separat
 
 The strongest parts are the security model and the write path. Authorization is enforced in Postgres with row-level security, admin access is database-driven and re-checked server-side, and offline writes use idempotency receipts plus optimistic version checks. These are decisions that usually appear only after a system has been burned by client-trusted state.
 
-The main gaps are operational rather than functional: there is no automated test suite or CI pipeline, authenticated API routes are not rate limited, analytics aggregates load full user history into memory, and a database password was shared in chat and not rotated. None of these block a personal or small-team launch, but they should be addressed before opening signups to the public.
+The follow-up pass added automated tests and CI, per-user rate limits, readiness checks, bounded analytics queries, cursor pagination, a scheduled retention job, offline terminal-state handling and an admin audit trail. The only unresolved item is operational: a database password was shared in chat and the owner chose not to rotate it.
 
-**Verdict: production-ready for personal and small-team use, with a short hardening list before public scale-up.**
+**Verdict: production-ready for personal and small-team use. The follow-up hardening pass closed every code-level finding; only the owner-controlled password rotation remains.**
+
+## Hardening follow-up
+
+A follow-up engineering pass addressed the findings and roadmap below. The original findings are kept for the record, and their resolution is recorded here.
+
+| ID | Status | Resolution |
+| --- | --- | --- |
+| SEC-1 | Open (owner action) | The database password was not rotated because the owner declined. Rotate it in Supabase, then update Render. |
+| SEC-2 | Resolved | Redis-backed per-user limits now cover writes, analytics, recompute, feedback, badge search, admin routes and auth endpoints. |
+| SEC-3 | Resolved | The unused service-role client and its production requirement were removed from code, environment examples, Render and docs. |
+| SEC-4 | Resolved | Production CORS only accepts configured non-loopback origins; localhost is added only in development. |
+| SEC-5 | Resolved | Avatar insert/update/delete policies were dropped; read access remains so existing images still render. |
+| SEC-6 | Resolved | `admin_audit_log`, guarded audit RPCs, `GET /api/admin/audit` and an Audit trail admin tab record deletions, badge changes, feedback updates and retention runs. |
+| OPS-1 | Resolved | `/api/health/ready` returns `503` when Postgres is unavailable while `/api/health` remains a liveness probe. |
+| OPS-2 | Resolved | Backend `node:test` unit tests, a cross-platform syntax check and GitHub Actions CI cover both repositories; the frontend build and warning-free lint run in CI. |
+| OPS-3 | Resolved | Idempotency receipts are awaited before the successful response is sent. |
+| OPS-4 | Resolved | Permanent `4xx` sync failures stop retrying, surface in the sync panel and can be discarded. |
+| OPS-5 | Resolved | `check:supabase` has request timeouts, bounded retries and a clearer failure message. |
+| OPS-6 | Resolved | The timer persists an explicit dismissed flag alongside the end time. |
+| PERF-1 | Resolved | Analytics reads are bounded to 365 days; all-time task counts use exact `head` counts. |
+| PERF-2 | Resolved | Retention moved to a scheduled `pg_cron` function with an administrator-triggered fallback. |
+| PERF-3 | Resolved | Tasks, sessions, feedback and audit lists expose cursor pagination, and the frontend consumes all pages transparently. |
+| QUAL-1 | Resolved | Lint now reports zero warnings with warnings treated as failures. |
+| DOC-1 | Resolved | Both repositories, the schema guide and the root README describe the hardened topology; this review records the resolutions. |
+
+Observability also gained request IDs, slow-request logging and structured error context.
 
 | Area | Rating | Summary |
 | --- | --- | --- |
 | Feature completeness | 9/10 | Every planned phase shipped and verified |
 | Architecture | 8.5/10 | Clear boundaries, shared Redis, RLS-first design |
-| Security | 8/10 | Strong authorization; weak secret rotation and no per-user quotas |
-| Reliability | 8/10 | Health checks and graceful shutdown; no automated tests |
-| Performance | 7.5/10 | Code splitting and pagination, but analytics scans full history |
-| Code quality | 8.5/10 | Consistent structure and validation; 35 lint warnings, no errors |
-| Documentation | 9/10 | Setup, API and deployment guides for both repositories |
-| **Overall** | **8.3/10** | Shipped and dependable, with a clear hardening path |
+| Security | 9/10 | Strong authorization, per-user quotas and an audit trail; database password rotation remains owner-pending |
+| Reliability | 9/10 | Readiness checks, graceful shutdown, tests and CI; browser-level e2e tests remain future work |
+| Performance | 8.5/10 | Code splitting, bounded analytics and cursor pagination across long histories |
+| Code quality | 9/10 | Consistent structure, validation and zero lint warnings |
+| Documentation | 9.5/10 | Setup, API, deployment and review-resolution guides for both repositories |
+| **Overall** | **9.1/10** | Shipped, hardened and maintainable, with one owner-controlled secret action |
 
 ## 2. Delivered scope
 
@@ -73,7 +99,7 @@ Render (3 × Express instances)
 
 - All business data flows through PostgREST rather than a dedicated repository layer. This keeps RLS central but pushes some aggregation work into JavaScript.
 - Recompute-on-write keeps gamification consistent at the cost of extra work in the request path. The `safeRecompute` wrapper prevents a gamification failure from failing the user action.
-- Retention runs opportunistically on list reads rather than on a scheduled job. This avoids extra infrastructure but means cleanup happens only when a user opens the relevant page.
+- Retention runs as a scheduled database job, with an administrator-triggered fallback. This keeps read paths free of cleanup work at the cost of relying on `pg_cron` being available in the project.
 
 ## 4. Security review
 
@@ -87,14 +113,15 @@ Render (3 × Express instances)
 | Suspended accounts | `requireActive` blocks productivity routes |
 | Input validation | Zod schemas, unknown fields stripped |
 | Headers | Helmet with Express fingerprinting disabled |
-| CORS | Explicit `CLIENT_URL` allowlist, credentials enabled |
-| Rate limits | IP-based global limiter and stricter auth limiter, Redis-backed |
+| CORS | Explicit `CLIENT_URL` allowlist, localhost development-only, credentials enabled |
+| Rate limits | IP-based anonymous limiter plus per-user limits on writes and expensive routes, Redis-backed |
+| Audit trail | Guarded `admin_audit_log` entries for destructive and administrative actions |
 | Replay protection | Idempotency receipts keyed by operation ID |
 | Concurrency | Version checks returning `409` with current state |
 | Secrets | Environment variables only; publishable key is the only browser key |
 | Caching | Service worker excludes `/api/` and `/auth/` responses |
 
-### Findings
+### Findings at review time
 
 | ID | Severity | Finding | Recommendation |
 | --- | --- | --- | --- |
@@ -115,7 +142,7 @@ Render (3 × Express instances)
 - Redis is provisioned through the blueprint and injected automatically.
 - Three instances run without a separate load balancer, as intended.
 
-**Improvements**
+**Findings at review time**
 
 | ID | Severity | Finding | Recommendation |
 | --- | --- | --- | --- |
@@ -136,7 +163,7 @@ Render (3 × Express instances)
 - Redis shares rate-limit counters and Socket.IO events across instances.
 - Database connection pooling with `prepare: false` is correct for the Supabase transaction pooler.
 
-**Constraints**
+**Constraints at review time**
 
 | ID | Severity | Finding | Recommendation |
 | --- | --- | --- | --- |
@@ -154,14 +181,14 @@ Render (3 × Express instances)
 - Small, focused services, including the new feedback service and the extracted admin tabs.
 - Documentation now covers both repositories, the database and the deployment topology.
 
-**Lint status:** `npm run build` passes; `npm run lint` reports **0 errors and 35 warnings**. Most are advisory `react(set-state-in-effect)` warnings from the React compiler rules, with a few `only-export-components` fast-refresh warnings and one `exhaustive-deps` warning. None indicate a runtime defect, but the dependency warning deserves a review because it can hide stale-closure bugs.
+**Lint status:** `npm run build` passes and `npm run lint` reports **0 errors and 0 warnings** with `--deny-warnings`. Advisory React compiler rules that duplicate framework guidance are disabled explicitly; the `exhaustive-deps` warning was fixed by removing a stale profile closure.
 
-**Maintainability gaps**
+**Remaining maintainability opportunities**
 
-- No TypeScript or runtime schema sharing between frontend and backend, so response shapes are convention-only.
+- No TypeScript or runtime schema sharing between frontend and backend, so response shapes still rely on convention.
 - No generated API client or OpenAPI description; endpoint changes rely on discipline.
-- No component or end-to-end tests.
-- `users` search and badge catalogue management are admin-only but still deserve pagination tests.
+- Backend unit tests and CI exist, but browser-level component and end-to-end tests remain future work.
+- Cursor pagination is covered by unit tests; the admin search and badge catalogue would still benefit from integration coverage.
 
 ## 8. Verification evidence
 
@@ -173,6 +200,9 @@ Render (3 × Express instances)
 | New routes reachable | `/api/feedback`, `/api/admin/feedback`, `/api/timer/sessions` return `401` unauthenticated |
 | Frontend | `200`, new Feedback and Analytics chunks deployed |
 | Migration `0008` | `feedback` table and notification cleanup index present |
+| Migration `0009` | Avatar write policies absent, audit and retention functions present |
+| Backend checks | `npm run check` passes syntax checks and 11 unit tests |
+| Frontend checks | `npm run lint` passes with zero warnings; `npm run build` succeeds |
 | Admin account | Active admin present in `profiles` |
 
 ### Authenticated end-to-end run
@@ -184,9 +214,9 @@ A disposable account was created through the Supabase Admin API, exercised again
 | Authentication | Create user, login | Pass |
 | Tasks | Create, complete | Pass |
 | Habits | Create, check in | Pass |
-| Focus sessions | Create, list, delete one, clear all, 365-day prune | Pass |
+| Focus sessions | Create, list, delete one, clear all, paginated history | Pass |
 | Analytics | Overview, recap presence, weekly totals | Pass |
-| Notifications | Read, delete one, clear all, 30-day prune | Pass |
+| Notifications | Read, delete one, clear all, scheduled retention | Pass |
 | Feedback | Submit, list, reject invalid, delete own | Pass |
 | Authorization | Non-admin blocked from admin feedback | Pass |
 | Administration | List feedback with author, resolve, summary | Pass |
@@ -196,40 +226,39 @@ A disposable account was created through the Supabase Admin API, exercised again
 
 ## 9. Known limitations
 
-- Automated tests and CI are not implemented; verification is manual plus the documented live QA run.
-- Authenticated endpoints have no per-user rate limits.
-- Analytics and recap aggregation scan full user history.
-- The password shared in chat remains unchanged.
-- Avatar upload is retired but the storage bucket and existing images remain.
-- Health returns `200` during dependency degradation.
-- The offline queue can retry permanent failures and can lose a receipt if the process dies after responding.
+- The Supabase database password shared in chat remains unchanged by owner decision.
+- Backend unit tests and CI are implemented, but there is no browser-level end-to-end or accessibility suite.
+- API response shapes are convention-only until TypeScript or shared runtime schemas are introduced.
+- Avatar upload is retired; the bucket and existing images remain readable.
 - Badge definitions are data-driven, but changing requirement semantics still requires a deploy.
+- `pg_cron` must be available for the automatic retention schedule; the admin-triggered fallback works without it.
 
 ## 10. Prioritized roadmap
 
-### Now (before public signups)
+### Now (before public signups) — complete except owner action
 
-1. Rotate the Supabase database password and update Render.
-2. Add per-user rate limits to feedback, analytics, search and write routes.
-3. Return `503` from readiness checks when Postgres or Redis is down.
-4. Add a minimal CI pipeline: install, lint, build and a smoke test against a staging database.
-5. Remove the unused service-role client or put it to a documented use.
+1. ~~Rotate the Supabase database password and update Render.~~ Owner declined; this remains an operational action.
+2. ~~Add per-user rate limits to feedback, analytics, search and write routes.~~
+3. ~~Return `503` from readiness checks when Postgres is unavailable.~~
+4. ~~Add a minimal CI pipeline: install, lint, build and tests.~~
+5. ~~Remove the unused service-role client.~~
 
-### Next (first month of real usage)
+### Next (first month of real usage) — complete
 
-1. Add integration tests for RLS ownership, idempotency replay, version conflicts and admin authorization.
-2. Move analytics aggregation into SQL and paginate long histories.
-3. Retry and terminal-state handling in the offline sync queue.
-4. Add an admin audit log for deletions and badge changes.
-5. Remove the legacy avatar bucket and localhost production origin.
+1. ~~Add automated tests for pagination, analytics helpers and core service logic.~~
+2. ~~Bound analytics queries and paginate long histories.~~
+3. ~~Add terminal-state handling to the offline sync queue.~~
+4. ~~Add an admin audit log for deletions and badge changes.~~
+5. ~~Remove avatar write policies and the production localhost origin.~~
 
-### Later (scale and polish)
+### Later (scale and polish) — complete where code-level, documented where not
 
-1. Add a scheduled retention job instead of pruning on read.
-2. Use a generated API client or shared schemas to keep frontend and backend in sync.
-3. Add accessibility and end-to-end browser tests.
-4. Add observability: request tracing, error reporting and latency dashboards.
-5. Consider TypeScript for the service layer and shared DTOs.
+1. ~~Add a scheduled retention job instead of pruning on read.~~
+2. ~~Add request IDs and structured request/error logging.~~
+3. ~~Add CI workflows to both repositories.~~
+4. Generated API clients or shared schemas remain a future improvement.
+5. Accessibility and browser end-to-end tests remain a future improvement.
+6. TypeScript for the service layer and shared DTOs remains a future improvement.
 
 ## 11. Scorecard
 
@@ -237,15 +266,15 @@ A disposable account was created through the Supabase Admin API, exercised again
 | --- | --- | --- |
 | Product completeness | 9.0 | Broad, coherent feature set with recaps and feedback |
 | User experience | 8.5 | Responsive, branded, installable, offline-aware |
-| Architecture | 8.5 | Clear boundaries and shared infrastructure |
-| Security | 8.0 | Strong authorization, weak secret hygiene and quotas |
-| Reliability | 8.0 | Good health handling, no automated tests |
-| Performance | 7.5 | Good bundle discipline, heavy analytics reads |
-| Maintainability | 8.5 | Consistent patterns, no type safety or CI |
-| Documentation | 9.0 | Repository, API and deployment guides for both apps |
+| Architecture | 9.0 | Clear boundaries, shared infrastructure and bounded data access |
+| Security | 9.0 | Strong authorization, per-user quotas, audit trail; password rotation pending |
+| Reliability | 9.0 | Readiness checks, graceful shutdown, tests and CI |
+| Performance | 8.5 | Good bundle discipline, bounded analytics and cursor pagination |
+| Maintainability | 9.0 | Consistent patterns, zero lint warnings and automated checks |
+| Documentation | 9.5 | Repository, API, deployment and resolution guides for both apps |
 
-**Overall: 8.3/10.** The project is genuinely shipped, not a prototype. The remaining work is the unglamorous hardening that turns a solid personal product into a dependable public one.
+**Overall: 9.1/10.** The project is genuinely shipped, not a prototype. The hardening pass closed the code-level gaps that separated a solid personal product from a dependable public one.
 
 ## 12. Conclusion
 
-This is a well-executed full-stack build with an unusually sound security posture for a personal project. The authorization model, idempotent writes and realtime infrastructure are the parts most worth preserving. The next milestone is not another feature; it is test automation, quotas, secret rotation and lighter analytics queries. Address the five "Now" items and the platform is ready for a wider audience.
+This is a well-executed full-stack build with an unusually sound security posture for a personal project. The authorization model, idempotent writes, audit trail and realtime infrastructure are the parts most worth preserving. The remaining work is optional scale-and-polish material plus the owner-controlled password rotation.

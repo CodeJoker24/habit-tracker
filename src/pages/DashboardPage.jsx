@@ -17,7 +17,7 @@ import {
 import Icon from '../components/Icon.jsx';
 import PageHeading from '../components/PageHeading.jsx';
 import { useAuth } from '../hooks/useAuth.js';
-import { getAnalytics, getSessions } from '../services/timer.js';
+import { getAnalytics, getRecentSessions } from '../services/timer.js';
 
 const chartTooltip = {
   contentStyle: { background: '#142331', border: '1px solid #5f7c93', borderRadius: 12, color: '#d2dee8' },
@@ -37,7 +37,7 @@ export default function DashboardPage() {
   const [sessions, setSessions] = useState([]);
 
   useEffect(() => {
-    Promise.all([getAnalytics(), getSessions()])
+    Promise.all([getAnalytics(), getRecentSessions(7)])
       .then(([analytics, focusSessions]) => {
         setData(analytics);
         setSessions(focusSessions);

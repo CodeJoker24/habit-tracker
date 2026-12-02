@@ -52,14 +52,15 @@ A dark, responsive productivity app for planning tasks, building habits and runn
 - Cached session/profile so protected routes do not flash on every visit.
 - Profile page with visibility, bio, location, date of birth, favourite badges and account deletion requests.
 - Feedback page for suggestions and bug reports with submission history.
-- Single admin area with overview, member deletion requests, feedback review and badge catalogue management.
+- Single admin area with overview, member deletion requests, feedback review, badge catalogue management, an audit trail and retention controls.
 - Avatar display for existing profiles; photo uploads are retired.
 
 ### Experience
 
 - Installable PWA with a versioned service worker, update banner and offline fallback page.
 - IndexedDB cache and sync queue for task, habit and timer changes.
-- Optimistic UI with operation IDs, retry backoff and explicit conflict choices.
+- Optimistic UI with operation IDs, retry backoff, explicit conflict choices and terminal handling for rejected writes.
+- Cursor pagination is consumed transparently so long task, session, feedback and audit histories stay complete.
 - Route-level code splitting, skeleton and loading states.
 - Responsive sidebar shell with a keyboard-accessible mobile drawer.
 - Custom modal confirmations, inline validation and accessible form controls.
@@ -95,7 +96,7 @@ A dark, responsive productivity app for planning tasks, building habits and runn
 | `/rewards` | Signed in | XP, badges, notifications and leaderboard |
 | `/feedback` | Signed in | Submit and review feedback |
 | `/profile` | Signed in | Profile, preferences and account actions |
-| `/admin` | Admin | Overview, feedback, deletion requests and badges |
+| `/admin` | Admin | Overview, feedback, badges, audit trail and retention |
 | `*` | Public | Branded not-found page |
 
 ## Architecture
@@ -163,7 +164,7 @@ To work against the deployed API instead, set:
 VITE_API_BASE_URL=https://habit-tracker-backend-jqo5.onrender.com/api
 ```
 
-The backend must allow the local origin in `CLIENT_URL`; it already includes `http://localhost:5173`.
+The backend adds `http://localhost:5173` to its CORS allowlist in development. Production only accepts the deployed Vercel origin.
 
 ## Environment variables
 
@@ -182,8 +183,9 @@ Only `VITE_` variables reach the browser bundle. Never put the Supabase secret k
 - The API is intentionally excluded from the cache. Live data comes from the backend or the IndexedDB snapshot.
 - Queued mutations are scoped by user ID and replayed on `online`, on tab visibility and through Background Sync where supported.
 - Conflicts surface a choice between keeping the server version or retrying the local edit.
-- The focus timer stores its end time, so a reload restores the countdown; ringing continues until dismissed.
-- Users can delete notifications, feedback, tasks, habits and focus sessions. The backend also prunes read notifications after 30 days and focus sessions after one year.
+- Permanent `4xx` failures stop retrying and appear in the sync panel so they can be reviewed and discarded.
+- The focus timer stores its end time and dismissal state, so a reload restores the countdown without re-ringing an alarm that was already dismissed.
+- Users can delete notifications, feedback, tasks, habits and focus sessions. The backend prunes read notifications after 30 days and focus sessions after one year on a daily schedule.
 
 ## Design system
 
@@ -200,9 +202,9 @@ Only `VITE_` variables reach the browser bundle. Never put the Supabase secret k
 | `npm run dev` | Start the Vite dev server with API proxy |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run Oxlint |
+| `npm run lint` | Run Oxlint with warnings treated as failures |
 
-The build splits vendor code into React and Supabase chunks and lazy-loads each page, keeping the entry bundle small.
+The build splits vendor code into React and Supabase chunks and lazy-loads each page, keeping the entry bundle small. GitHub Actions runs `npm ci`, `npm run lint` and `npm run build` on every push and pull request.
 
 ## Deployment
 

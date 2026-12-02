@@ -53,7 +53,7 @@ export default function TasksPage() {
     } finally {
       setLoading(false);
     }
-  }, [filters, user?.id]);
+  }, [filters, user]);
 
   useEffect(() => {
     load();

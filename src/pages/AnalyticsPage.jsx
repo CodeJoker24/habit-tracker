@@ -15,7 +15,7 @@ import {
 } from 'recharts';
 import Swal from 'sweetalert2';
 import PageHeading from '../components/PageHeading.jsx';
-import { getAnalytics, getSessions } from '../services/timer.js';
+import { getAnalytics, getRecentSessions } from '../services/timer.js';
 
 const ranges = [
   { key: 'daily', label: '7 days' },
@@ -44,7 +44,7 @@ export default function AnalyticsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [analytics, focusSessions] = await Promise.all([getAnalytics(), getSessions()]);
+      const [analytics, focusSessions] = await Promise.all([getAnalytics(), getRecentSessions(10)]);
       setData(analytics);
       setSessions(focusSessions);
     } catch (error) {

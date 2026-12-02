@@ -34,7 +34,7 @@ export default function TimerPage() {
       setSessions(cached);
       if (navigator.onLine) Swal.fire({ icon: 'error', title: 'Could not load focus sessions', text: error.message });
     }
-  }, [user?.id]);
+  }, [user]);
 
   useEffect(() => {
     loadSessions();

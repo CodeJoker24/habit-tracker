@@ -27,6 +27,7 @@ const initialState = {
   sound: 'chime',
   volume: 0.6,
   alarmActive: false,
+  alarmDismissed: false,
 };
 
 const loadState = () => {
@@ -42,10 +43,10 @@ const loadState = () => {
         remaining,
         running: !ended,
         endAt: ended ? null : state.endAt,
-        alarmActive: ended ? !state.saved : false,
+        alarmActive: ended ? !state.saved && !state.alarmDismissed : false,
       };
     }
-    return { ...state, alarmActive: state.remaining === 0 && !state.saved };
+    return { ...state, alarmActive: state.remaining === 0 && !state.saved && !state.alarmDismissed };
   } catch {
     return initialState;
   }
@@ -75,7 +76,7 @@ export function TimerProvider({ children }) {
           remaining,
           running: !ended,
           endAt: ended ? null : current.endAt,
-          alarmActive: ended && !current.saved ? true : current.alarmActive,
+          alarmActive: ended ? !current.saved && !current.alarmDismissed : current.alarmActive,
         };
       });
     }, 500);
@@ -150,6 +151,7 @@ export function TimerProvider({ children }) {
       remaining: duration * 60,
       sound: current.sound,
       volume: current.volume,
+      alarmDismissed: false,
     }));
   }, []);
 
@@ -174,6 +176,7 @@ export function TimerProvider({ children }) {
         remaining,
         running: true,
         alarmActive: false,
+        alarmDismissed: false,
         endAt: Date.now() + remaining * 1000,
         startedAt: freshSession
           ? new Date().toISOString()
@@ -188,7 +191,15 @@ export function TimerProvider({ children }) {
       const remaining = current.running && current.endAt
         ? Math.max(0, Math.ceil((current.endAt - Date.now()) / 1000))
         : current.remaining;
-      return { ...current, remaining, running: false, endAt: null, saved: true, alarmActive: false };
+      return {
+        ...current,
+        remaining,
+        running: false,
+        endAt: null,
+        saved: true,
+        alarmActive: false,
+        alarmDismissed: false,
+      };
     });
     stopAlarm();
   }, []);
@@ -203,13 +214,14 @@ export function TimerProvider({ children }) {
       startedAt: null,
       saved: true,
       alarmActive: false,
+      alarmDismissed: false,
     }));
   }, []);
 
   const stopAlarmNow = useCallback(() => {
     stopAlarm();
     setSoundBlocked(false);
-    setState((current) => ({ ...current, alarmActive: false }));
+    setState((current) => ({ ...current, alarmActive: false, alarmDismissed: true }));
   }, []);
 
   const enableSound = useCallback(() => {

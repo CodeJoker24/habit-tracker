@@ -30,8 +30,8 @@ export default function HealthStatus() {
   return (
     <div className="inline-flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-white/10 bg-slate-900/70 px-4 py-3 text-sm text-slate-300">
       <span className="inline-flex items-center gap-2">
-        <span className="h-2 w-2 rounded-full bg-emerald-400" />
-        API online
+        <span className={`h-2 w-2 rounded-full ${data?.status === 'ok' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+        {data?.status === 'ok' ? 'API online' : 'API degraded'}
       </span>
       {Object.entries(data?.services ?? {}).map(([name, value]) => (
         <span key={name} className="inline-flex items-center gap-2 capitalize">
